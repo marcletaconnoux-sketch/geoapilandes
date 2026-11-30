@@ -3,74 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mes emplacements</title>
+<title>Carte d’administration</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <style>
-  :root { --fond:#ffffff; --texte:#000000; --jaune:#ffc400; --trait:#000000; --champ:#ffffff; --ok:#005a1e; --ko:#b00000; }
+  :root { --fond:#fff6d6; --texte:#111; --trait:#111; --champ:#fff; }
+  @media (prefers-color-scheme: dark) { :root { --fond:#141108; --texte:#ffe9a0; --trait:#ffc400; --champ:#221d0e; } }
   * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust:100%; -webkit-tap-highlight-color:transparent; }
-  html, body { margin:0; background:var(--fond); color:var(--texte); }
-  body { font-family:"Arial Black","Helvetica Neue",Arial,sans-serif; font-size:18px; max-width:560px; margin:0 auto; padding-bottom:24px; }
-  main { padding:20px 16px 40px; }
-  h1 { font-size:1.5rem; margin:4px 0 16px; font-weight:900; }
-  h2 { font-size:1.1rem; margin:24px 0 8px; font-weight:900; }
-  label { display:block; font-size:.95rem; font-weight:900; margin-bottom:6px; }
-  .fac { font-weight:400; font-family:Arial,sans-serif; }
-  input[type=text] { width:100%; font:1.15rem Arial,sans-serif; padding:12px; margin-bottom:16px;
-    border:3px solid var(--trait); border-radius:0; background:var(--champ); color:var(--texte); }
-  :focus-visible { outline:4px solid var(--jaune); outline-offset:2px; box-shadow:0 0 0 7px var(--trait); }
-  #carte { width:100%; height:45vh; min-height:280px; border:3px solid var(--trait); }
-  .choix { display:flex; gap:10px; margin:18px 0 12px; }
-  .choix button, .retirer { flex:1; min-height:48px; padding:10px; font:900 1.05rem "Arial Black",Arial,sans-serif;
-    border:3px solid var(--trait); border-radius:0; background:var(--champ); color:var(--texte); cursor:pointer; }
-  .choix button[aria-pressed=true] { background:var(--jaune); color:#111; }
-  .aide { font:1rem/1.4 Arial,sans-serif; margin:10px 0 0; opacity:.85; }
-  #point-choisi { font:1.1rem Arial,sans-serif; margin:4px 0 4px; min-height:1.4em; font-variant-numeric:tabular-nums; }
-  #zone { font:900 1.25rem Arial,sans-serif; min-height:1.5em; margin-bottom:12px; }
-  #btn-valider { width:100%; min-height:76px; font:900 1.3rem "Arial Black",Arial,sans-serif; border:3px solid var(--trait);
-    border-radius:0; background:var(--jaune); color:#111; box-shadow:6px 6px 0 var(--trait); cursor:pointer; }
-  #btn-valider:active:not(:disabled) { transform:translate(4px,4px); box-shadow:2px 2px 0 var(--trait); }
-  #btn-valider:disabled { background:var(--champ); color:var(--texte); opacity:.55; box-shadow:none; cursor:not-allowed; }
-  #message { margin-top:16px; font:700 1.1rem/1.45 Arial,sans-serif; min-height:1.4em; }
-  .ok { color:var(--ok); } .ko { color:var(--ko); }
-  ul { list-style:none; margin:0; padding:0; border-top:3px solid var(--trait); }
-  li { display:flex; align-items:center; gap:10px; padding:14px 0; border-bottom:3px solid var(--trait); font:1.1rem Arial,sans-serif; }
-  li .txt { flex:1; cursor:pointer; } li .txt small { display:block; opacity:.8; }
-  .retirer { flex:0 0 auto; }
-  .vide { font:1rem Arial,sans-serif; padding:10px 0; }
+  html, body { height:100%; margin:0; background:var(--fond); color:var(--texte); }
+  body { display:flex; flex-direction:column; font:.95rem Arial,sans-serif; }
+  .barre { flex:none; display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:8px 10px; border-bottom:3px solid var(--trait); }
+  select, label { font:inherit; }
+  select { padding:6px; border:3px solid var(--trait); border-radius:0; background:var(--champ); color:var(--texte); }
+  #compte { margin-left:auto; font-weight:700; }
+  #carte { flex:1; min-height:240px; }
+  #legende { flex-basis:100%; line-height:1.9; }
+  .item { margin-right:14px; white-space:nowrap; }
+  .leg { display:inline-block; width:12px; height:12px; border:2px solid #111; margin-right:4px; vertical-align:-1px; }
+  :focus-visible { outline:3px solid #ffc400; outline-offset:2px; box-shadow:0 0 0 5px var(--trait); }
 </style>
 </head>
 <body>
-<main>
-  <label for="spot">Spot <span class="fac">(facultatif)</span></label>
-  <input id="spot" type="text" autocomplete="off" placeholder="Nom ou numéro du spot">
-
-  <div id="carte" role="application" aria-label="Carte : touchez l’endroit où vous êtes"></div>
-  <p class="aide">Un doigt : faire défiler la page. Deux doigts : déplacer la carte. Toucher : placer un point.</p>
-  <div class="choix">
-    <button type="button" id="fond-plan" aria-pressed="true">Plan</button>
-    <button type="button" id="fond-photo" aria-pressed="false">Photo aérienne</button>
-  </div>
-  <div id="point-choisi">Touchez la carte pour placer un point.</div>
-  <div id="zone" role="status" aria-live="polite"></div>
-  <button id="btn-valider" type="button" disabled>Enregistrer ce point</button>
-  <div id="message" role="status" aria-live="polite"></div>
-
-  <h2>Mes emplacements</h2>
-  <ul id="liste"></ul>
-</main>
+<div class="barre">
+  <label>Personne <select id="qui"><option value="">Toutes</option></select></label>
+  <label><input type="checkbox" id="retires" checked> Afficher les points retirés</label>
+  <div id="legende"></div>
+  <span id="compte" role="status"></span>
+</div>
+<div id="carte"></div>
 
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  function dire(t, c) { $('message').textContent = t; $('message').className = c || ''; }
-
-  var griste = !!(window.grist && grist.ready);
-  if (griste) { grist.ready({ requiredAccess: 'full' }); } else { dire('Ce widget doit être ouvert dans Grist.', 'ko'); }
-
-  // ---- Carte ----
   function tuiles(l, f) {
     return 'https://data.geopf.fr/wmts?SERVICE=WMTS&VERSION=1.0.0&REQUEST=GetTile&LAYER=' + l +
       '&STYLE=normal&FORMAT=' + f + '&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
@@ -78,148 +43,86 @@
   var carte = new maplibregl.Map({
     container: 'carte',
     style: { version: 8,
-      sources: {
-        plan: { type:'raster', tileSize:256, maxzoom:19, tiles:[tuiles('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2','image/png')], attribution:'© IGN' },
-        photo: { type:'raster', tileSize:256, maxzoom:19, tiles:[tuiles('ORTHOIMAGERY.ORTHOPHOTOS','image/jpeg')], attribution:'© IGN' } },
-      layers: [ { id:'plan', type:'raster', source:'plan' },
-                { id:'photo', type:'raster', source:'photo', layout:{ visibility:'none' } } ] },
-    center: [-0.9, 44.0], zoom: 7,
-    cooperativeGestures: true,
-    locale: {
-      'CooperativeGesturesHandler.WindowsHelpText': 'Ctrl + molette pour zoomer la carte',
-      'CooperativeGesturesHandler.MacHelpText': '⌘ + molette pour zoomer la carte',
-      'CooperativeGesturesHandler.MobileHelpText': 'Deux doigts pour déplacer la carte'
-    }
+      sources: { plan: { type:'raster', tileSize:256, maxzoom:19, tiles:[tuiles('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2','image/png')], attribution:'© IGN' } },
+      layers: [ { id:'plan', type:'raster', source:'plan' } ] },
+    center: [-0.9, 44.0], zoom: 7
   });
   carte.addControl(new maplibregl.NavigationControl({ showCompass:true, visualizePitch:false }), 'top-right');
   carte.addControl(new maplibregl.ScaleControl({ maxWidth:100, unit:'metric' }), 'bottom-left');
-
-  function fond(photo) {
-    carte.setLayoutProperty('plan', 'visibility', photo ? 'none' : 'visible');
-    carte.setLayoutProperty('photo', 'visibility', photo ? 'visible' : 'none');
-    $('fond-plan').setAttribute('aria-pressed', photo ? 'false' : 'true');
-    $('fond-photo').setAttribute('aria-pressed', photo ? 'true' : 'false');
-  }
-  $('fond-plan').onclick = function () { fond(false); };
-  $('fond-photo').onclick = function () { fond(true); };
-
-  // ---- Périmètre de l'IGP Miel des Landes ----
-  var aire = null;
   carte.on('load', function () {
     fetch('aire-miel-des-landes.geojson').then(function (r) { return r.json(); }).then(function (g) {
-      aire = g.features[0].geometry;
       carte.addSource('aire', { type:'geojson', data:g });
-      carte.addLayer({ id:'aire-fond', type:'fill', source:'aire', paint:{ 'fill-color':'#ffc400', 'fill-opacity':.22 } });
+      carte.addLayer({ id:'aire-fond', type:'fill', source:'aire', paint:{ 'fill-color':'#ffc400', 'fill-opacity':.2 } });
       carte.addLayer({ id:'aire-trait', type:'line', source:'aire', paint:{ 'line-color':'#111', 'line-width':2.5 } });
-      var b = new maplibregl.LngLatBounds();
-      (aire.type === 'Polygon' ? [aire.coordinates] : aire.coordinates).forEach(function (p) { p[0].forEach(function (c) { b.extend(c); }); });
-      carte.fitBounds(b, { padding:20, animate:false });
-    }).catch(function () { $('zone').textContent = 'Périmètre indisponible : la zone ne sera pas vérifiée.'; });
+    }).catch(function () {});
   });
 
-  function dansAnneau(x, y, r) {
-    var d = false;
-    for (var i = 0, j = r.length - 1; i < r.length; j = i++) {
-      if (((r[i][1] > y) !== (r[j][1] > y)) && (x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0])) { d = !d; }
-    }
-    return d;
-  }
-  function dansZone(lon, lat) {
-    var polys = aire.type === 'Polygon' ? [aire.coordinates] : aire.coordinates;
-    return polys.some(function (p) {
-      return dansAnneau(lon, lat, p[0]) && !p.slice(1).some(function (t) { return dansAnneau(lon, lat, t); });
+  var lignes = [], marqueurs = [], recadre = true;
+  function fmtDate(s) { return s ? new Date(s * 1000).toLocaleDateString('fr-FR') : ''; }
+  function fmtHeure(s) { return s ? new Date(s * 1000).toLocaleString('fr-FR') : ''; }
+
+  // Une couleur par participant (le jaune est évité : c'est celui de la zone IGP)
+  var PALETTE = ['#d62839', '#1b7f3b', '#2457c5', '#e8710a', '#8e24aa', '#00838f', '#7b4a12', '#c2185b', '#455a64', '#6a8d00'];
+  var couleurs = {};
+  function attribuerCouleurs(noms) {
+    couleurs = {};
+    noms.forEach(function (n, i) {
+      couleurs[n] = i < PALETTE.length ? PALETTE[i] : 'hsl(' + Math.round((i * 137.5) % 360) + ',65%,38%)';
     });
+    var l = $('legende'); l.textContent = '';
+    noms.forEach(function (n) {
+      var it = document.createElement('span'); it.className = 'item';
+      var sw = document.createElement('span'); sw.className = 'leg'; sw.style.background = couleurs[n];
+      it.appendChild(sw); it.appendChild(document.createTextNode(n)); l.appendChild(it);
+    });
+    var note = document.createElement('span'); note.className = 'item'; note.style.opacity = '.8';
+    note.textContent = 'Repère plein = actif · repère vide = retiré';
+    l.appendChild(note);
   }
 
-  // ---- Marqueurs ----
-  function hexa(couleur, plein) {
+  // Repère fin en alvéole
+  function hexa(couleur, actif) {
     var el = document.createElement('div');
-    el.innerHTML = '<svg viewBox="0 0 34 38" width="34" height="38" aria-hidden="true"><polygon points="17,2 31,10 31,28 17,36 3,28 3,10" fill="' +
-      couleur + '" stroke="#111" stroke-width="3"/>' + (plein ? '<circle cx="17" cy="19" r="4" fill="#111"/>' : '') + '</svg>';
+    el.innerHTML = '<svg viewBox="0 0 34 38" width="18" height="20" aria-hidden="true"><polygon points="17,3 30,10.5 30,27.5 17,35 4,27.5 4,10.5" fill="' +
+      (actif ? couleur : '#ffffff') + '" stroke="' + (actif ? '#111' : couleur) + '" stroke-width="' + (actif ? 2 : 4.5) + '"/></svg>';
     return el;
   }
 
-  var nouveau = null, horsZone = false, existants = [];
-  carte.on('click', function (e) {
-    var lat = e.lngLat.lat, lon = e.lngLat.lng;
-    if (!nouveau) {
-      nouveau = new maplibregl.Marker({ element: hexa('#ffc400', true), draggable:true, anchor:'center' }).setLngLat([lon, lat]).addTo(carte);
-      nouveau.on('dragend', function () { var p = nouveau.getLngLat(); evaluer(p.lat, p.lng); });
-    } else { nouveau.setLngLat([lon, lat]); }
-    evaluer(lat, lon);
-  });
-  function evaluer(lat, lon) {
-    $('point-choisi').textContent = 'Point choisi : ' + lat.toFixed(6) + ', ' + lon.toFixed(6);
-    if (aire) {
-      horsZone = !dansZone(lon, lat);
-      $('zone').textContent = horsZone ? 'Point hors zone' : 'Point dans la zone';
-      $('zone').className = horsZone ? 'ko' : 'ok';
-    }
-    $('btn-valider').disabled = false;
-  }
-  function viderNouveau() {
-    if (nouveau) { nouveau.remove(); nouveau = null; }
-    $('point-choisi').textContent = 'Touchez la carte pour placer un point.';
-    $('zone').textContent = ''; $('btn-valider').disabled = true;
-  }
-
-  // Commune du point (API Géo, données officielles)
-  function commune(lat, lon) {
-    var delai = new Promise(function (ok) { setTimeout(function () { ok(''); }, 5000); });
-    var appel = fetch('https://geo.api.gouv.fr/communes?lat=' + lat + '&lon=' + lon + '&fields=nom&limit=1')
-      .then(function (r) { return r.json(); })
-      .then(function (a) { return (a[0] && a[0].nom) || ''; })
-      .catch(function () { return ''; });
-    return Promise.race([appel, delai]);
-  }
-
-  // ---- Enregistrement : une ligne ajoutée par point ----
-  $('btn-valider').onclick = function () {
-    if (!nouveau || !griste) { return; }
-    var p = nouveau.getLngLat(), d = new Date();
-    $('btn-valider').disabled = true; dire('Enregistrement…');
-    commune(p.lat, p.lng).then(function (ville) { return grist.getTable().create({ fields: {
-      Commune: ville,
-      Date: Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 1000,
-      Latitude: Math.round(p.lat * 1e6) / 1e6,
-      Longitude: Math.round(p.lng * 1e6) / 1e6,
-      Spot: $('spot').value.trim(),
-      Hors_zone: horsZone
-    } }); }).then(function () { dire('Point enregistré.', 'ok'); viderNouveau(); })
-      .catch(function (e) { $('btn-valider').disabled = false;
-        dire('Enregistrement impossible (' + (e && e.message || 'erreur') + ').', 'ko'); });
-  };
-
-  // ---- Points actifs de la personne (Grist ne renvoie que ses lignes) ----
-  function dessiner(recs) {
-    existants.forEach(function (m) { m.remove(); }); existants = [];
-    var ul = $('liste'); ul.innerHTML = '';
-    var actifs = recs.filter(function (r) { return !r.Retire_le && r.Latitude != null && r.Longitude != null; });
-    if (!actifs.length) { ul.outerHTML = '<ul id="liste"><li class="vide">Aucun point actif.</li></ul>'; }
-    actifs.forEach(function (r) {
-      existants.push(new maplibregl.Marker({ element: hexa(r.Hors_zone ? '#ffffff' : '#ffc400', false), anchor:'center' })
-        .setLngLat([r.Longitude, r.Latitude]).addTo(carte));
-      var li = document.createElement('li'), txt = document.createElement('div'), b = document.createElement('button');
-      txt.className = 'txt';
-      txt.textContent = r.Spot || 'Sans nom de spot';
-      var s = document.createElement('small');
-      var suffixe = r.Hors_zone ? ' · hors zone' : '';
-      s.textContent = (r.Commune || 'Commune…') + suffixe;
-      if (!r.Commune) { commune(r.Latitude, r.Longitude).then(function (v) { s.textContent = (v || 'Commune inconnue') + suffixe; }); }
-      txt.appendChild(s);
-      txt.onclick = function () { carte.flyTo({ center:[r.Longitude, r.Latitude], zoom:15 }); };
-      b.className = 'retirer'; b.type = 'button'; b.textContent = 'Retirer';
-      b.onclick = function () {
-        if (b.dataset.arme !== '1') { b.dataset.arme = '1'; b.textContent = 'Confirmer ?'; return; }
-        b.disabled = true;
-        // Le point n'est pas supprimé : il est seulement marqué comme retiré
-        grist.getTable().update({ id: r.id, fields: { Retire_le: Math.floor(Date.now() / 1000) } })
-          .catch(function (e) { b.disabled = false; dire('Retrait impossible (' + (e && e.message || 'erreur') + ').', 'ko'); });
-      };
-      li.appendChild(txt); li.appendChild(b); $('liste').appendChild(li);
+  function afficher() {
+    marqueurs.forEach(function (m) { m.remove(); }); marqueurs = [];
+    var qui = $('qui').value, avecRetires = $('retires').checked, b = new maplibregl.LngLatBounds(), n = 0, na = 0;
+    lignes.forEach(function (r) {
+      if (r.Latitude == null || r.Longitude == null) { return; }
+      if (qui && r.Nom !== qui) { return; }
+      var actif = !r.Retire_le;
+      if (!actif && !avecRetires) { return; }
+      var html = document.createElement('div');
+      html.style.cssText = 'font:14px/1.4 Arial,sans-serif;color:#111';
+      [['Nom', r.Nom], ['Commune', r.Commune], ['Spot', r.Spot], ['Date', fmtDate(r.Date)], ['Enregistré', fmtHeure(r.Horodatage)],
+       ['Statut', actif ? 'actif' : 'retiré le ' + fmtHeure(r.Retire_le)], ['Zone', r.Hors_zone ? 'hors zone' : 'dans la zone']]
+        .forEach(function (p) { if (p[1]) { var d = document.createElement('div'); d.textContent = p[0] + ' : ' + p[1]; html.appendChild(d); } });
+      marqueurs.push(new maplibregl.Marker({ element: hexa(couleurs[r.Nom] || '#555555', actif), anchor:'center' }).setLngLat([r.Longitude, r.Latitude])
+        .setPopup(new maplibregl.Popup({ offset:14 }).setDOMContent(html)).addTo(carte));
+      b.extend([r.Longitude, r.Latitude]); n++; if (actif) { na++; }
     });
+    $('compte').textContent = n + ' point' + (n > 1 ? 's' : '') + ' (' + na + ' actif' + (na > 1 ? 's' : '') + ')';
+    if (recadre && n) { carte.fitBounds(b, { padding:50, maxZoom:14, animate:false }); recadre = false; }
   }
-  if (griste) { grist.onRecords(dessiner); }
+
+  $('qui').onchange = function () { recadre = true; afficher(); };
+  $('retires').onchange = afficher;
+
+  grist.ready({ requiredAccess: 'read table' });
+  grist.onRecords(function (recs) {
+    lignes = recs;
+    var cur = $('qui').value, noms = {};
+    recs.forEach(function (r) { if (r.Nom) { noms[r.Nom] = 1; } });
+    $('qui').innerHTML = '<option value="">Toutes</option>' + Object.keys(noms).sort().map(function (k) {
+      var o = document.createElement('option'); o.value = k; o.textContent = k; return o.outerHTML; }).join('');
+    $('qui').value = noms[cur] ? cur : '';
+    attribuerCouleurs(Object.keys(noms).sort());
+    afficher();
+  });
 })();
 </script>
 </body>
