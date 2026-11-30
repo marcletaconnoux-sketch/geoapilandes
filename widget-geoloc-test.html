@@ -195,10 +195,12 @@
   };
 
   // ---- Points actifs de la personne (Grist ne renvoie que ses lignes) ----
+  var dernieres = [], retires = {};
   function dessiner(recs) {
+    dernieres = recs;
     existants.forEach(function (m) { m.remove(); }); existants = [];
     var ul = $('liste'); ul.innerHTML = '';
-    var actifs = recs.filter(function (r) { return !r.Retire_le && r.Latitude != null && r.Longitude != null; });
+    var actifs = recs.filter(function (r) { return !r.Retire_le && !retires[r.id] && r.Latitude != null && r.Longitude != null; });
     if (!actifs.length) { ul.outerHTML = '<ul id="liste"><li class="vide">Aucun emplacement actif.</li></ul>'; }
     actifs.forEach(function (r) {
       existants.push(new maplibregl.Marker({ element: hexa(r.Hors_zone ? '#ffffff' : '#ffc400', false), anchor:'center' })
@@ -219,6 +221,7 @@
         b.disabled = true; b.textContent = 'Retrait…';
         // L'emplacement n'est pas supprimé : il est seulement marqué comme retiré
         grist.getTable().update({ id: r.id, fields: { Retire_le: Math.floor(Date.now() / 1000) } })
+          .then(function () { retires[r.id] = true; dessiner(dernieres); })
           .catch(function (e) {
             b.disabled = false; b.dataset.arme = ''; b.textContent = 'Retirer';
             var m = (e && e.message) ? e.message : String(e);
