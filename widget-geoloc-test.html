@@ -15,7 +15,8 @@
   body { font-family:"Arial Black","Helvetica Neue",Arial,sans-serif; font-size:18px; max-width:560px; margin:0 auto; padding-bottom:24px; }
   main { padding:20px 16px 40px; }
   h1 { font-size:1.5rem; margin:4px 0 16px; font-weight:900; }
-  h2 { font-size:1.1rem; margin:24px 0 8px; font-weight:900; }
+  h1 { font-size:1.7rem; margin:0 0 10px; font-weight:900; }
+  h2 { font-size:1.2rem; margin:28px 0 10px; font-weight:900; }
   label { display:block; font-size:.95rem; font-weight:900; margin-bottom:6px; }
   .fac { font-weight:400; font-family:Arial,sans-serif; }
   input[type=text] { width:100%; font:1.15rem Arial,sans-serif; padding:12px; margin-bottom:16px;
@@ -36,14 +37,19 @@
   #message { margin-top:16px; font:700 1.1rem/1.45 Arial,sans-serif; min-height:1.4em; }
   .ok { color:var(--ok); } .ko { color:var(--ko); }
   ul { list-style:none; margin:0; padding:0; border-top:3px solid var(--trait); }
-  li { display:flex; align-items:center; gap:10px; padding:14px 0; border-bottom:3px solid var(--trait); font:1.1rem Arial,sans-serif; }
+  li { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:14px 0; border-bottom:3px solid var(--trait); font:1.1rem Arial,sans-serif; }
   li .txt { flex:1; cursor:pointer; } li .txt small { display:block; opacity:.8; }
   .retirer { flex:0 0 auto; }
+  .err { flex-basis:100%; font:700 1rem/1.4 Arial,sans-serif; color:var(--ko); }
   .vide { font:1rem Arial,sans-serif; padding:10px 0; }
 </style>
 </head>
 <body>
 <main>
+  <h1>Mes emplacements</h1>
+  <ul id="liste"></ul>
+
+  <h2>Ajouter un emplacement</h2>
   <label for="spot">Spot <span class="fac">(facultatif)</span></label>
   <input id="spot" type="text" autocomplete="off" placeholder="Nom ou numéro du spot">
 
@@ -58,8 +64,6 @@
   <button id="btn-valider" type="button" disabled>Enregistrer ce point</button>
   <div id="message" role="status" aria-live="polite"></div>
 
-  <h2>Mes emplacements</h2>
-  <ul id="liste"></ul>
 </main>
 
 <script>
@@ -195,7 +199,7 @@
     existants.forEach(function (m) { m.remove(); }); existants = [];
     var ul = $('liste'); ul.innerHTML = '';
     var actifs = recs.filter(function (r) { return !r.Retire_le && r.Latitude != null && r.Longitude != null; });
-    if (!actifs.length) { ul.outerHTML = '<ul id="liste"><li class="vide">Aucun point actif.</li></ul>'; }
+    if (!actifs.length) { ul.outerHTML = '<ul id="liste"><li class="vide">Aucun emplacement actif.</li></ul>'; }
     actifs.forEach(function (r) {
       existants.push(new maplibregl.Marker({ element: hexa(r.Hors_zone ? '#ffffff' : '#ffc400', false), anchor:'center' })
         .setLngLat([r.Longitude, r.Latitude]).addTo(carte));
@@ -210,11 +214,19 @@
       txt.onclick = function () { carte.flyTo({ center:[r.Longitude, r.Latitude], zoom:15 }); };
       b.className = 'retirer'; b.type = 'button'; b.textContent = 'Retirer';
       b.onclick = function () {
+        var ancien = li.querySelector('.err'); if (ancien) { ancien.remove(); }
         if (b.dataset.arme !== '1') { b.dataset.arme = '1'; b.textContent = 'Confirmer ?'; return; }
-        b.disabled = true;
-        // Le point n'est pas supprimé : il est seulement marqué comme retiré
+        b.disabled = true; b.textContent = 'Retrait…';
+        // L'emplacement n'est pas supprimé : il est seulement marqué comme retiré
         grist.getTable().update({ id: r.id, fields: { Retire_le: Math.floor(Date.now() / 1000) } })
-          .catch(function (e) { b.disabled = false; dire('Retrait impossible (' + (e && e.message || 'erreur') + ').', 'ko'); });
+          .catch(function (e) {
+            b.disabled = false; b.dataset.arme = ''; b.textContent = 'Retirer';
+            var m = (e && e.message) ? e.message : String(e);
+            var d = document.createElement('div'); d.className = 'err';
+            d.textContent = 'Retrait impossible : ' + m +
+              (/access|rule|denied|blocked|permission/i.test(m) ? ' (vérifier le droit de modification de la colonne Retire_le dans les règles d’accès)' : '');
+            li.appendChild(d);
+          });
       };
       li.appendChild(txt); li.appendChild(b); $('liste').appendChild(li);
     });
