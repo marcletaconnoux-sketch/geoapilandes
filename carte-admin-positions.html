@@ -18,6 +18,8 @@
   select { padding:6px; border:3px solid var(--trait); border-radius:0; background:var(--champ); color:var(--texte); }
   #compte { margin-left:auto; font-weight:700; }
   #carte { flex:1; min-height:240px; }
+  #legende { flex-basis:100%; line-height:1.9; }
+  .item { margin-right:14px; white-space:nowrap; }
   .leg { display:inline-block; width:12px; height:12px; border:2px solid #111; margin-right:4px; vertical-align:-1px; }
   :focus-visible { outline:3px solid #ffc400; outline-offset:2px; box-shadow:0 0 0 5px var(--trait); }
 </style>
@@ -26,7 +28,7 @@
 <div class="barre">
   <label>Personne <select id="qui"><option value="">Toutes</option></select></label>
   <label><input type="checkbox" id="retires" checked> Afficher les points retirés</label>
-  <span><span class="leg" style="background:#ffc400"></span>actif <span class="leg" style="background:#8a8a8a;margin-left:8px"></span>retiré</span>
+  <div id="legende"></div>
   <span id="compte" role="status"></span>
 </div>
 <div id="carte"></div>
@@ -59,10 +61,30 @@
   function fmtDate(s) { return s ? new Date(s * 1000).toLocaleDateString('fr-FR') : ''; }
   function fmtHeure(s) { return s ? new Date(s * 1000).toLocaleString('fr-FR') : ''; }
 
-  function hexa(actif) {
+  // Une couleur par participant (le jaune est évité : c'est celui de la zone IGP)
+  var PALETTE = ['#d62839', '#1b7f3b', '#2457c5', '#e8710a', '#8e24aa', '#00838f', '#7b4a12', '#c2185b', '#455a64', '#6a8d00'];
+  var couleurs = {};
+  function attribuerCouleurs(noms) {
+    couleurs = {};
+    noms.forEach(function (n, i) {
+      couleurs[n] = i < PALETTE.length ? PALETTE[i] : 'hsl(' + Math.round((i * 137.5) % 360) + ',65%,38%)';
+    });
+    var l = $('legende'); l.textContent = '';
+    noms.forEach(function (n) {
+      var it = document.createElement('span'); it.className = 'item';
+      var sw = document.createElement('span'); sw.className = 'leg'; sw.style.background = couleurs[n];
+      it.appendChild(sw); it.appendChild(document.createTextNode(n)); l.appendChild(it);
+    });
+    var note = document.createElement('span'); note.className = 'item'; note.style.opacity = '.8';
+    note.textContent = 'Repère plein = actif · repère vide = retiré';
+    l.appendChild(note);
+  }
+
+  // Repère fin en alvéole
+  function hexa(couleur, actif) {
     var el = document.createElement('div');
-    el.innerHTML = '<svg viewBox="0 0 34 38" width="28" height="31" aria-hidden="true"><polygon points="17,2 31,10 31,28 17,36 3,28 3,10" fill="' +
-      (actif ? '#ffc400' : '#8a8a8a') + '" stroke="#111" stroke-width="3"/>' + (actif ? '' : '<line x1="9" y1="19" x2="25" y2="19" stroke="#111" stroke-width="3"/>') + '</svg>';
+    el.innerHTML = '<svg viewBox="0 0 34 38" width="18" height="20" aria-hidden="true"><polygon points="17,3 30,10.5 30,27.5 17,35 4,27.5 4,10.5" fill="' +
+      (actif ? couleur : '#ffffff') + '" stroke="' + (actif ? '#111' : couleur) + '" stroke-width="' + (actif ? 2 : 4.5) + '"/></svg>';
     return el;
   }
 
@@ -79,7 +101,7 @@
       [['Nom', r.Nom], ['Commune', r.Commune], ['Spot', r.Spot], ['Date', fmtDate(r.Date)], ['Enregistré', fmtHeure(r.Horodatage)],
        ['Statut', actif ? 'actif' : 'retiré le ' + fmtHeure(r.Retire_le)], ['Zone', r.Hors_zone ? 'hors zone' : 'dans la zone']]
         .forEach(function (p) { if (p[1]) { var d = document.createElement('div'); d.textContent = p[0] + ' : ' + p[1]; html.appendChild(d); } });
-      marqueurs.push(new maplibregl.Marker({ element: hexa(actif), anchor:'center' }).setLngLat([r.Longitude, r.Latitude])
+      marqueurs.push(new maplibregl.Marker({ element: hexa(couleurs[r.Nom] || '#555555', actif), anchor:'center' }).setLngLat([r.Longitude, r.Latitude])
         .setPopup(new maplibregl.Popup({ offset:14 }).setDOMContent(html)).addTo(carte));
       b.extend([r.Longitude, r.Latitude]); n++; if (actif) { na++; }
     });
@@ -98,6 +120,7 @@
     $('qui').innerHTML = '<option value="">Toutes</option>' + Object.keys(noms).sort().map(function (k) {
       var o = document.createElement('option'); o.value = k; o.textContent = k; return o.outerHTML; }).join('');
     $('qui').value = noms[cur] ? cur : '';
+    attribuerCouleurs(Object.keys(noms).sort());
     afficher();
   });
 })();
