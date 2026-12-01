@@ -64,6 +64,7 @@
   <button id="btn-valider" type="button" disabled>Enregistrer ce point</button>
   <div id="message" role="status" aria-live="polite"></div>
 
+  <details style="margin-top:28px; font:.9rem Arial,sans-serif;"><summary>Diagnostic</summary><pre id="diag-txt" style="white-space:pre-wrap;word-break:break-word"></pre></details>
 </main>
 
 <script>
@@ -195,12 +196,19 @@
   };
 
   // ---- Points actifs de la personne (Grist ne renvoie que ses lignes) ----
-  var dernieres = [], retires = {};
+  var dernieres = [], retires = {}, retiresRaw = {};
   function dessiner(recs) {
     dernieres = recs;
+    var dg = $('diag-txt');
+    if (dg) {
+      dg.textContent = 'Colonnes : ' + Object.keys(recs[0] || {}).join(', ') + '\n' +
+        recs.map(function (r) {
+          return r.id + ' | ' + typeof r.Retire_le + ' | ' + String(r.Retire_le) + ' | ' + (retiresRaw[r.id] ? 'retiré (valeur brute)' : 'actif');
+        }).join('\n');
+    }
     existants.forEach(function (m) { m.remove(); }); existants = [];
     var ul = $('liste'); ul.innerHTML = '';
-    var actifs = recs.filter(function (r) { return !r.Retire_le && !retires[r.id] && r.Latitude != null && r.Longitude != null; });
+    var actifs = recs.filter(function (r) { return !r.Retire_le && !retires[r.id] && !retiresRaw[r.id] && r.Latitude != null && r.Longitude != null; });
     if (!actifs.length) { ul.outerHTML = '<ul id="liste"><li class="vide">Aucun emplacement actif.</li></ul>'; }
     actifs.forEach(function (r) {
       existants.push(new maplibregl.Marker({ element: hexa(r.Hors_zone ? '#ffffff' : '#ffc400', false), anchor:'center' })
@@ -234,7 +242,18 @@
       li.appendChild(txt); li.appendChild(b); $('liste').appendChild(li);
     });
   }
-  if (griste) { grist.onRecords(dessiner); }
+  // Lecture directe des valeurs brutes de Retire_le (indépendante du décodage des dates)
+  function lireBrut() {
+    grist.selectedTable.getTableId().then(function (t) { return grist.docApi.fetchTable(t); }).then(function (d) {
+      retiresRaw = {};
+      (d.id || []).forEach(function (id, i) {
+        var v = d.Retire_le ? d.Retire_le[i] : null;
+        if (v !== null && v !== undefined && v !== '' && v !== 0 && v !== false) { retiresRaw[id] = true; }
+      });
+      dessiner(dernieres);
+    }).catch(function () {});
+  }
+  if (griste) { grist.onRecords(function (recs) { dessiner(recs); lireBrut(); }); }
 })();
 </script>
 </body>
